@@ -1,54 +1,46 @@
 # quai-hardhat-plugin
 
-A hardhat plugin to handle SolidityX compiler
+Hardhat plugin that compiles contracts with [SolidityX](https://github.com/dominant-strategies/SolidityX), the Solidity fork for Quai Network.
 
-[Hardhat](https://hardhat.org) plugin example.
+Use it only if your contracts need the `etx` or `isaddrinternal` opcodes. Standard Solidity contracts work on Quai without this plugin.
 
 ## Installation
 
-_A step-by-step guide on how to install the plugin_
+Requires Hardhat 2 and Node.js 18 or later.
 
 ```bash
-npm install quai-hardhat-plugin
+npm install --save-dev quai-hardhat-plugin
 ```
-
-Import the plugin in your `hardhat.config.js`:
 
 ```js
 require("quai-hardhat-plugin");
-```
 
-Or if you are using TypeScript, in your `hardhat.config.ts`:
-
-```ts
-import "quai-hardhat-plugin";
-```
-
-## Configuration
-
-This plugin extends the `HardhatUserConfig`'s `ProjectPathsUserConfig` object with an optional
-`solidityx` field.
-
-This is an example of how to set it:
-
-Add the path in your `hardhat.config.js`:
-```js
 module.exports = {
-  solidityx: {
-    compilerPath: "PATH_TO_SOLC_COMPILER",
+  solidity: {
+    version: "0.8.19", // SolidityX is based on this version
+    settings: { evmVersion: "london" },
   },
 };
 ```
 
-Or if you are using TypeScript, in your `hardhat.config.ts`:
-```ts
-const config: HardhatUserConfig = {
-  solidityx: {
-    compilerPath: "PATH_TO_SOLC_COMPILER",
-  },
+The first compilation downloads the compiler to your user cache. The plugin checks the SHA-256 checksum before each use.
+
+## Use your own compiler
+
+```js
+solidityx: {
+  compilerPath: "./solc",  // Native binary, or a soljson.js file
+  isWasmCompiler: false,   // Default: true for .js files
 }
 ```
 
-### Acknowledgements
+## Changes in version 2
 
-Special thanks to [Saiaman](https://github.com/saiaman) for creating this plugin.
+- The WASM compiler is the default. It works on macOS, Linux, and Windows, and in CI without a prompt.
+- A `solc` file in the project root is no longer used automatically. Set `compilerPath` to use it.
+- The plugin stops if the project asks for a Solidity version other than 0.8.19.
+- The contract metadata has a different compiler version, so its hash is different from version 1.
+
+## Acknowledgements
+
+Special thanks to [Saiaman](https://github.com/saiaman), who created this plugin.

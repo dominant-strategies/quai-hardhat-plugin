@@ -60,3 +60,7 @@ typings/
 
 # environment variables
 .env
+
+# Hardhat output of the test project
+test/fixture-projects/**/artifacts
+test/fixture-projects/**/cache

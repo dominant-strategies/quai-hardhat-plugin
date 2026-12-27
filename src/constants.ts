@@ -1,13 +1,31 @@
-export const DARWIN_SOLX_LINK = "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx/solc-osx"
-export const DARWIN_CHECKSUM = "f667915f7b33ea463583e1d2bacea127e501b0413e5505806cc958506f1446e1"
+/** Solidity version that the bundled SolidityX compiler implements. */
+export const SOLIDITYX_VERSION = "0.8.19";
 
-export const UBUNTU_18_LINK = ""
-export const UBUNTU_18_CHECKSUM = ""
+/** Exact version string reported by the bundled compiler. */
+export const SOLIDITYX_LONG_VERSION = "0.8.19+commit.3f3b2a5d";
 
-export const UBUNTU_20_LINK = "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx/solc-ubuntu-20.04"
-export const UBUNTU_20_CHECKSUM = "051a6b2d12a1ad59e58bafc18cd55018fb0435b0f2714a970bb547b9be091fed"
+const RELEASE_URL =
+  "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx";
 
-export const WINDOWS_SOLX_LINK = ""
-export const WINDOWS_CHECKSUM = ""
+export interface CompilerFile {
+  name: string;
+  url: string;
+  sha256: string;
+}
 
-export const DEFAULT_COMPILER_PATH = "solc";
+/**
+ * The WASM build runs on every platform and gives the same output on each one.
+ * soljson.js loads soljson.wasm from its own directory, so both are required.
+ */
+export const COMPILER_FILES: CompilerFile[] = [
+  {
+    name: "soljson.js",
+    url: `${RELEASE_URL}/soljson.js`,
+    sha256: "de53e186d090db6be152ec34c8df5f8f3ff925839a8d3160ad19b57b504d9033",
+  },
+  {
+    name: "soljson.wasm",
+    url: `${RELEASE_URL}/soljson.wasm`,
+    sha256: "8b8744d4bbfc79e3e727ad20cf4041c17392f7f9d03cc4c3d7ee2ef125619ec6",
+  },
+];

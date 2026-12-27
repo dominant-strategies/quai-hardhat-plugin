@@ -1,17 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import "hardhat/types/runtime";
 import "hardhat/types/config";
 
 declare module "hardhat/types/config" {
   interface HardhatUserConfig {
-    solidityx: {
-      compilerPath: string;
+    solidityx?: {
+      /** Path to your own SolidityX compiler. Omit it to use the verified download. */
+      compilerPath?: string;
+      /** Set to true if compilerPath is a soljson.js build. Default: true for .js files. */
       isWasmCompiler?: boolean;
     };
   }
   interface HardhatConfig {
     solidityx: {
-      compilerPath: string;
+      compilerPath?: string;
       isWasmCompiler: boolean;
     };
   }
