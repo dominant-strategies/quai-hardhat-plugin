@@ -3,214 +3,57 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-const config_1 = require("hardhat/config");
-const task_names_1 = require("hardhat/builtin-tasks/task-names");
-const errors_1 = require("hardhat/internal/core/errors");
-const constants_1 = require("./constants");
+const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
-const debug_1 = __importDefault(require("debug"));
-const fs_extra_1 = __importDefault(require("fs-extra"));
+const task_names_1 = require("hardhat/builtin-tasks/task-names");
+const config_1 = require("hardhat/config");
+const plugins_1 = require("hardhat/plugins");
+const compiler_1 = require("./compiler");
+const constants_1 = require("./constants");
 require("./type-extensions");
-const readline_1 = __importDefault(require("readline"));
-const download_1 = __importDefault(require("download"));
-const crypto_1 = __importDefault(require("crypto"));
-let ubuntu_version;
-const rl = readline_1.default.createInterface({
-    input: process.stdin,
-    output: process.stdout
-});
+const PLUGIN_NAME = "quai-hardhat-plugin";
 (0, config_1.extendConfig)((config, userConfig) => {
-    let compilerPath = userConfig.solidityx?.compilerPath;
-    let newPath;
-    if (compilerPath === undefined) {
-        compilerPath = constants_1.DEFAULT_COMPILER_PATH;
-    }
-    if (path_1.default.isAbsolute(compilerPath)) {
-        newPath = compilerPath;
-    }
-    else {
-        newPath = path_1.default.normalize(path_1.default.join(config.paths.root, compilerPath));
-    }
-    let isWasmCompiler = userConfig.solidityx?.isWasmCompiler ?? false;
+    const { compilerPath, isWasmCompiler } = userConfig.solidityx ?? {};
     config.solidityx = {
-        compilerPath: newPath,
-        isWasmCompiler: isWasmCompiler
+        compilerPath: compilerPath === undefined ? undefined : path_1.default.resolve(config.paths.root, compilerPath),
+        isWasmCompiler: isWasmCompiler ?? compilerPath?.endsWith(".js") ?? true,
     };
 });
-const log = (0, debug_1.default)("hardhat:core:tasks:compile");
-(0, config_1.internalTask)(task_names_1.TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD).setAction(async ({ quiet, solcVersion }, hre, runSuper) => {
-    const customCompilerPath = hre.config.solidityx.compilerPath;
-    const isWasm = hre.config.solidityx.isWasmCompiler;
-    const resolvedPath = path_1.default.resolve(customCompilerPath);
-    console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Info ', 'Using SolidityX at: ' + resolvedPath);
-    // Is the path a directory?
-    if (fs_extra_1.default.existsSync(resolvedPath) && fs_extra_1.default.statSync(resolvedPath).isDirectory()) {
-        console.log('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'Path is a directory: ' + resolvedPath);
-        process.exit(1);
+function customCompiler(compilerPath, isSolcJs, version) {
+    if (!fs_1.default.existsSync(compilerPath) || !fs_1.default.statSync(compilerPath).isFile()) {
+        throw new plugins_1.HardhatPluginError(PLUGIN_NAME, `No SolidityX compiler at ${compilerPath}. Correct solidityx.compilerPath, or remove it to use the verified download.`);
+    }
+    if (!isSolcJs) {
+        try {
+            fs_1.default.accessSync(compilerPath, fs_1.default.constants.X_OK);
+        }
+        catch {
+            throw new plugins_1.HardhatPluginError(PLUGIN_NAME, `The SolidityX compiler is not executable. Run: chmod +x "${compilerPath}"`);
+        }
+    }
+    return { version, longVersion: `${version}+solidityx.custom`, compilerPath, isSolcJs };
+}
+(0, config_1.subtask)(task_names_1.TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD).setAction(async ({ quiet, solcVersion }, hre) => {
+    const { compilerPath, isWasmCompiler } = hre.config.solidityx;
+    if (compilerPath !== undefined) {
+        return customCompiler(compilerPath, isWasmCompiler, solcVersion);
+    }
+    if (solcVersion !== constants_1.SOLIDITYX_VERSION) {
+        throw new plugins_1.HardhatPluginError(PLUGIN_NAME, `SolidityX is based on Solidity ${constants_1.SOLIDITYX_VERSION}, but the project asks for ${solcVersion}. Set solidity.version to "${constants_1.SOLIDITYX_VERSION}" in your Hardhat config.`);
     }
     try {
-        fs_extra_1.default.accessSync(resolvedPath, fs_extra_1.default.constants.X_OK);
-    }
-    catch {
-        // If the path doesn't exist, download the compiler
-        if (!fs_extra_1.default.existsSync(resolvedPath)) {
-            console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'SolidityX compiler not found at path: ' + resolvedPath);
-            const question = (query) => new Promise((resolve) => rl.question(query, (answer) => resolve(answer.trim())));
-            try {
-                const answer = await question('Do you want to download the missing executable? (y/n): ');
-                if (answer.toLowerCase() === 'yes' || answer.toLowerCase() === 'y') {
-                    await downloadCompiler(resolvedPath);
-                }
-                else {
-                    console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Tip ', 'Double-check your SolidityX compiler path in the hardhat.config.js');
-                    process.exit(1);
-                }
-            }
-            catch (error) {
-                console.log('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', error);
-                process.exit(1);
-            }
-            finally {
-                rl.close();
-            }
-        }
-        // Is the path a file without permissions?
-        else if (fs_extra_1.default.statSync(resolvedPath).isFile()) {
-            console.log('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'Compiler does not have permission to execute.');
-            console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Tip ', 'Grant execute permission using: \'chmod +x ' + resolvedPath + '\'\n');
-            process.exit(1);
-        }
-    }
-    const compiler = {
-        version: 'Solx',
-        longVersion: 'Solidity X',
-        compilerPath: resolvedPath,
-        isSolcJs: isWasm
-    };
-    if (compiler !== undefined) {
-        return compiler;
-    }
-    log("Native solc binary doesn't work, using solcjs instead. Try running npx hardhat clean --global");
-    const wasmCompiler = {
-        version: 'Solx',
-        longVersion: 'Solidity X',
-        compilerPath: resolvedPath,
-        isSolcJs: true
-    };
-    (0, errors_1.assertHardhatInvariant)(wasmCompiler !== undefined, `WASM build of solc ${solcVersion} isn't working`);
-    return wasmCompiler;
-});
-const downloadCompiler = async (downloadPath) => {
-    const os = process.platform;
-    const solxLink = await getSolxLink(os);
-    const checksum = await getChecksum(os);
-    try {
-        console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Info ', 'Downloading to: ' + downloadPath);
-        const data = await (0, download_1.default)(solxLink);
-        const hash = crypto_1.default.createHash('sha256');
-        const hashResult = hash.update(data).digest('hex');
-        if (hashResult !== checksum) {
-            console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'Checksum mismatch');
-            process.exit(1);
-        }
-        fs_extra_1.default.writeFileSync(downloadPath, data);
-        fs_extra_1.default.chmodSync(downloadPath, 0o755);
-        console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Info ', 'Download successful!');
+        return {
+            version: constants_1.SOLIDITYX_VERSION,
+            longVersion: constants_1.SOLIDITYX_LONG_VERSION,
+            compilerPath: await (0, compiler_1.ensureCompiler)(undefined, undefined, () => {
+                if (!quiet)
+                    console.log(`Downloading SolidityX ${constants_1.SOLIDITYX_LONG_VERSION}`);
+            }),
+            isSolcJs: true,
+        };
     }
     catch (error) {
-        console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'Failed to download SOLX');
-        console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', error);
-        process.exit(1);
+        throw new plugins_1.HardhatPluginError(PLUGIN_NAME, `Could not get the SolidityX compiler: ${error.message}`, error);
     }
-};
-const askQuestion = (query) => {
-    return new Promise(resolve => rl.question(query, (ans) => {
-        rl.close();
-        resolve(ans);
-    }));
-};
-const getLinuxDistribution = async () => {
-    if (ubuntu_version !== undefined) {
-        return ubuntu_version;
-    }
-    console.log("Select your Linux distribution:");
-    console.log("1: Ubuntu 18");
-    console.log("2: Ubuntu 20");
-    console.log("3: Other");
-    console.log("Enter the number of your distribution:");
-    const choice = await askQuestion('> ');
-    switch (choice.trim().toLowerCase()) {
-        case '1':
-        case 'ubuntu18':
-        case 'ubuntu 18':
-            recommendManualCompile();
-            process.exit(1);
-            ubuntu_version = 'ubuntu18';
-            return 'ubuntu18';
-        case '2':
-        case 'ubuntu20':
-        case 'ubuntu 20':
-            ubuntu_version = 'ubuntu20';
-            return 'ubuntu20';
-        case '3':
-        case 'other':
-            recommendManualCompile();
-            process.exit(1);
-        default:
-            console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error', ' Invalid selection');
-            process.exit(1);
-    }
-};
-const getChecksum = async (os) => {
-    switch (os) {
-        case 'darwin':
-            return constants_1.DARWIN_CHECKSUM;
-        case 'linux':
-            const linuxDistro = await getLinuxDistribution();
-            if (linuxDistro === 'ubuntu18') {
-                return constants_1.UBUNTU_18_CHECKSUM;
-            }
-            else if (linuxDistro === 'ubuntu20') {
-                return constants_1.UBUNTU_20_CHECKSUM;
-            }
-            break;
-        case 'win32':
-            console.log('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', "Windows download is not supported yet, please compile SolidityX from source");
-            process.exit();
-            return constants_1.WINDOWS_CHECKSUM;
-        default:
-            recommendManualCompile();
-            process.exit();
-    }
-};
-const getSolxLink = async (os) => {
-    switch (os) {
-        case 'darwin':
-            return constants_1.DARWIN_SOLX_LINK;
-        case 'linux':
-            const linuxDistro = await getLinuxDistribution();
-            if (linuxDistro === 'ubuntu18') {
-                return constants_1.UBUNTU_18_LINK;
-            }
-            else if (linuxDistro === 'ubuntu20') {
-                return constants_1.UBUNTU_20_LINK;
-            }
-            else {
-                recommendManualCompile();
-                process.exit();
-            }
-        case 'win32':
-            recommendManualCompile();
-            process.exit();
-            return constants_1.WINDOWS_SOLX_LINK;
-        default:
-            recommendManualCompile();
-            process.exit();
-    }
-};
-const recommendManualCompile = () => {
-    console.error('\x1b[1m\x1b[31m%s\x1b[0m%s', 'Error ', 'Unsupported OS. Quai currently supports macOS and Ubuntu 20');
-    console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Tip ', 'Compile SolidityX from source:');
-    console.log('\x1b[1m\x1b[32m%s\x1b[0m%s', 'Tip ', 'Visit: https://github.com/dominant-strategies/SolidityX');
-};
+});
 //# sourceMappingURL=index.js.map

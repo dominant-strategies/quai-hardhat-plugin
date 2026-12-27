@@ -1,13 +1,25 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DEFAULT_COMPILER_PATH = exports.WINDOWS_CHECKSUM = exports.WINDOWS_SOLX_LINK = exports.UBUNTU_20_CHECKSUM = exports.UBUNTU_20_LINK = exports.UBUNTU_18_CHECKSUM = exports.UBUNTU_18_LINK = exports.DARWIN_CHECKSUM = exports.DARWIN_SOLX_LINK = void 0;
-exports.DARWIN_SOLX_LINK = "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx/solc-osx";
-exports.DARWIN_CHECKSUM = "f667915f7b33ea463583e1d2bacea127e501b0413e5505806cc958506f1446e1";
-exports.UBUNTU_18_LINK = "";
-exports.UBUNTU_18_CHECKSUM = "";
-exports.UBUNTU_20_LINK = "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx/solc-ubuntu-20.04";
-exports.UBUNTU_20_CHECKSUM = "051a6b2d12a1ad59e58bafc18cd55018fb0435b0f2714a970bb547b9be091fed";
-exports.WINDOWS_SOLX_LINK = "";
-exports.WINDOWS_CHECKSUM = "";
-exports.DEFAULT_COMPILER_PATH = "solc";
+exports.COMPILER_FILES = exports.SOLIDITYX_LONG_VERSION = exports.SOLIDITYX_VERSION = void 0;
+/** Solidity version that the bundled SolidityX compiler implements. */
+exports.SOLIDITYX_VERSION = "0.8.19";
+/** Exact version string reported by the bundled compiler. */
+exports.SOLIDITYX_LONG_VERSION = "0.8.19+commit.3f3b2a5d";
+const RELEASE_URL = "https://github.com/dominant-strategies/SolidityX/releases/download/0.8.19-solidityx";
+/**
+ * The WASM build runs on every platform and gives the same output on each one.
+ * soljson.js loads soljson.wasm from its own directory, so both are required.
+ */
+exports.COMPILER_FILES = [
+    {
+        name: "soljson.js",
+        url: `${RELEASE_URL}/soljson.js`,
+        sha256: "de53e186d090db6be152ec34c8df5f8f3ff925839a8d3160ad19b57b504d9033",
+    },
+    {
+        name: "soljson.wasm",
+        url: `${RELEASE_URL}/soljson.wasm`,
+        sha256: "8b8744d4bbfc79e3e727ad20cf4041c17392f7f9d03cc4c3d7ee2ef125619ec6",
+    },
+];
 //# sourceMappingURL=constants.js.map

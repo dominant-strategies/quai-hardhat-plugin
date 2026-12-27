@@ -1,8 +1,11 @@
 {
   "name": "quai-hardhat-plugin",
-  "version": "1.0.3",
-  "description": "Hardhat TypeScript plugin for Quai Network",
-  "repository": "https://github.com/dominant-strategies/quai-hardhat-plugin",
+  "version": "2.0.0",
+  "description": "Hardhat plugin that compiles contracts with SolidityX, the Solidity fork for Quai Network",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dominant-strategies/quai-hardhat-plugin.git"
+  },
   "author": "Dominant Strategies",
   "license": "MIT",
   "main": "dist/src/index.js",
@@ -14,14 +17,11 @@
     "hardhat-plugin"
   ],
   "scripts": {
-    "lint:fix": "eslint --fix .",
-    "lint": "eslint .",
-    "test": "mocha --exit --recursive 'test/**/*.test.ts'",
-    "build": "npx tsc",
-    "watch": "npx tsc -w",
-    "publish:release": "npm publish",
-    "publish:next": "npm publish --tag next",
-    "prepublishOnly": "npm run build"
+    "build": "tsc -p tsconfig.build.json",
+    "watch": "tsc -w -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "mocha --exit 'test/**/*.test.ts'",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "files": [
     "dist/src/",
@@ -30,29 +30,17 @@
     "README.md"
   ],
   "devDependencies": {
-    "@types/chai": "^4.1.7",
-    "@types/debug": "^4.1.12",
-    "@types/download": "^8.0.5",
-    "@types/fs-extra": "^5.0.4",
-    "@types/mocha": "^5.2.6",
-    "@types/node": "^8.10.38",
-    "chai": "^4.2.0",
-    "eslint": "^8.54.0",
-    "eslint-config-prettier": "^6.11.0",
-    "eslint-plugin-prettier": "^3.1.4",
-    "fs-extra": "^9.0.1",
-    "hardhat": "^2.0.9",
-    "mocha": "^10.2.0",
-    "prettier": "2.0.5",
-    "ts-node": "^8.1.0",
-    "typescript": "^5.2.2"
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.0.0",
+    "hardhat": "2.30.0",
+    "mocha": "^11.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.0"
   },
   "peerDependencies": {
-    "hardhat": "^2.0.5"
+    "hardhat": "^2.22.0"
   },
-  "dependencies": {
-    "@typescript-eslint/eslint-plugin": "^6.12.0",
-    "crypto": "^1.0.1",
-    "download": "^8.0.0"
+  "engines": {
+    "node": ">=18"
   }
 }
