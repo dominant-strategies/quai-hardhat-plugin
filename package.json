@@ -20,7 +20,7 @@
     "build": "tsc -p tsconfig.build.json",
     "watch": "tsc -w -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "mocha --exit 'test/**/*.test.ts'",
+    "test": "mocha --exit \"test/**/*.test.ts\"",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "files": [
